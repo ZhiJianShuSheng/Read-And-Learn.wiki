@@ -5,7 +5,7 @@
 
 # 测试代码
 
-现在定义如下几个block，方便后面的测试。
+现在定义如下几个block。
 
 ```objective-c
 //没有捕获变量
@@ -60,6 +60,8 @@ void blockFunc4()
     block();
 }```
 
+上面是准备的测试代码
+
 # 普通局部变量（blockFunc1）
 > blockFunc1和blockFunc0翻译之后的差距就只是__blockFunc0_block_impl_0和__blockFunc1_block_impl_0结构体中多了num这个字段，其余的都一样。所以这几直接从blockFunc1讲起。
 
@@ -78,8 +80,6 @@ void blockFunc1()
     ((void (*)(__block_impl *))((__block_impl *)block)->FuncPtr)((__block_impl *)block);
 }
 ```
-
-
 
 根据上面的结果可以提取出如下几个重要的数据结构
 
@@ -138,6 +138,7 @@ struct __blockFunc1_block_impl_0 {
   }
 };
 ```
+
 字段对应的含义
 
 | 字段名 | 含义 |
