@@ -108,6 +108,7 @@ V:[label(>=30@750)]
 # 调试
 ## 不可满足的约束条件
 遇到不可满足的约束条件只能在输入的日志中看到视图的内存地址。
+
 ```objective-c
 (lldb) po 0x7731880
 $0 = 124983424 <UIView: 0x7731880; frame = (90 -50; 80 100);
@@ -130,6 +131,7 @@ $3 = 0x07117ac0 <UIView: 0x7730fe0; frame = (32 128; 259 604); layer = <CALayer:
 
 ## 有歧义的布局
 UIView提供三种方法：hasAmbiguousLayout，exerciseAmbiguityInLayout和_autolayoutTrace（私有方法，正式产品里不要包含）。如果有歧义那么hasAmbiguousLayout返回YES。
+
 ```objective-c
 @implementation UIView (AutoLayoutDebugging)
 - (void)printAutoLayoutTrace {
@@ -140,6 +142,7 @@ UIView提供三种方法：hasAmbiguousLayout，exerciseAmbiguityInLayout和_aut
 @end
 ```
 _autolayoutTrace打印如下：
+
 ```objective-c
 2013-07-23 17:36:08.920 FlexibleLayout[4237:907]
 *<UIWindow:0x7269010>
@@ -155,6 +158,7 @@ _autolayoutTrace打印如下：
 | | | | <UITabBarButtonLabel:0x726dcb0>
 ```
 使用exerciseAmbiguityInLayout
+
 ```objective-c
 @implementation UIView (AutoLayoutDebugging)
 - (void)exerciseAmiguityInLayoutRepeatedly:(BOOL)recursive {
@@ -190,7 +194,9 @@ NSArray *c = [NSLayoutConstraint
      views:views];
 [superview addConstraints:c];
 ```
+
 * 垂直的排列一系列view，想要它们垂直方向间距一致，水平方向上所有view以他们的左边缘对齐
+
 ```objective-c
 @implementation UIView (AutoLayoutHelpers)
 + leftAlignAndVerticallySpaceOutViews:(NSArray *)views
