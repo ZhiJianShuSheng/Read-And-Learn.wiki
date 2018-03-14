@@ -59,6 +59,7 @@ void blockFunc4()
     num = 200;
     block();
 }```
+
 # 普通局部变量（blockFunc1）
 > blockFunc1和blockFunc0翻译之后的差距就只是__blockFunc0_block_impl_0和__blockFunc1_block_impl_0结构体中多了num这个字段，其余的都一样。所以这几直接从blockFunc1讲起。
 
