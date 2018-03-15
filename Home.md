@@ -22,8 +22,7 @@
 * [[用 Swift 编写的工程代码静态分析命令行工具 smck]]
 * [[深入剖析 iOS 性能优化]]
 
-### 原理
-* [[Block深入分析]]
+
 
 ### Swift
 * [[Why Swift? Generics(泛型), Collection(集合类型), POP(协议式编程), Memory Management(内存管理)]]
@@ -64,7 +63,9 @@
 * [[OpenCV]]
 * [[iOS视频]]
 
-## iOS8
+# 原理性
+* [[Block深入分析]]
+* [[iOS动态库、静态库及使用场景、方式]]
 
 # 第三方库
 * [[Cocoapods]] 更新步骤
