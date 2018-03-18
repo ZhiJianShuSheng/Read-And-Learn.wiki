@@ -600,7 +600,145 @@ dispatch_resume(self.source);
 //还要注意需要用DISPATCH_VNODE_DELETE 去检查监视的文件或文件夹是否被删除，如果删除了就停止监听
 ```
 
-## GCD版定时器
+## 监听Socket网络变化
+CocoaAsyncSocket中，使用dispatch_source来监听Socket的变化。代码如下：
+
+```
+accept4Source = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, socket4FD, 0, socketQueue);
+			
+            // 2.配置dispatch source
+			int socketFD = socket4FD;
+			dispatch_source_t acceptSource = accept4Source;
+			
+			__weak GCDAsyncSocket *weakSelf = self;
+			
+            //
+            /**
+             3.为dispatch source设置一个事件处理器
+             
+             对于定时器源，使用 dispatch_source_set_timer 函数设置定时器信息
+             
+           dispatch_source_create 函数返回的dispatch source将处于挂起状态。此时dispatch source会接收事件，但是不会进行处理。这时候你可以安装事件处理器，并执行额外的配置。
+             
+             事件处理器的代码负责处理所有到达的事件。如果事件处理器已经在queue中并等待处理已经到达的事件，如果此时又来了一个新事件
+             如果事件处理器已经开始执行，一个或多个新事件到达，dispatch source会保留这些事件，直到前面的事件处理器完成执行。然后以新事件再次提交处理器到queue。
+             
+             
+             编写和安装一个事件处理器
+
+             */
+			dispatch_source_set_event_handler(accept4Source, ^{ @autoreleasepool {
+			#pragma clang diagnostic push
+			#pragma clang diagnostic warning "-Wimplicit-retain-self"
+				
+				__strong GCDAsyncSocket *strongSelf = weakSelf;
+				if (strongSelf == nil) return_from_block;
+				
+				LogVerbose(@"event4Block");
+				
+				unsigned long i = 0;
+				unsigned long numPendingConnections = dispatch_source_get_data(acceptSource);
+				
+				LogVerbose(@"numPendingConnections: %lu", numPendingConnections);
+				
+				while ([strongSelf doAccept:socketFD] && (++i < numPendingConnections));
+				
+			#pragma clang diagnostic pop
+			}});
+			
+			
+            // 4.为dispatch source赋予一个取消处理器(可选)
+            /*
+               为dispatch source赋予一个取消处理器(可选)调用 dispatch_resume 函数开始处理事件由于dispatch source必须进行额外的配置才能被使用，
+             */
+            // Sets the cancellation handler block for the given dispatch source.
+            //
+			dispatch_source_set_cancel_handler(accept4Source, ^{
+			#pragma clang diagnostic push
+			#pragma clang diagnostic warning "-Wimplicit-retain-self"
+				
+				#if !OS_OBJECT_USE_OBJC
+				LogVerbose(@"dispatch_release(accept4Source)");
+				dispatch_release(acceptSource);
+				#endif
+				
+				LogVerbose(@"close(socket4FD)");
+				close(socketFD);
+			
+			#pragma clang diagnostic pop
+			});
+			
+			LogVerbose(@"dispatch_resume(accept4Source)");
+            // 开始监控
+			dispatch_resume(accept4Source);
+```
+
+## GCD版定时器(CocoaAsyncSocke用到)
+CocoaAsyncSocket用到这个来处理超时。
+
+```objective-c
+// 判断连接是否超时用的是timer。注意这里不是用的NSTimer。而是用的gcd中的timer。结果更加准确
+- (void)startConnectTimeout:(NSTimeInterval)timeout
+{
+    // 对参数进行验证
+	if (timeout >= 0.0)
+	{
+        // 函数原型 dispatch_source_t dispatch_source_create(dispatch_source_type_t type, uintptr_t handle, unsigned long mask, dispatch_queue_t queue);
+        // queue事件提交到某个队列
+		connectTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, socketQueue);
+		
+		__weak GCDAsyncSocket *weakSelf = self;
+		
+        // 如果超时，则调用doConnectTimeout
+		dispatch_source_set_event_handler(connectTimer, ^{ @autoreleasepool {
+		#pragma clang diagnostic push
+		#pragma clang diagnostic warning "-Wimplicit-retain-self"
+		
+			__strong GCDAsyncSocket *strongSelf = weakSelf;
+			if (strongSelf == nil) return_from_block;
+			
+			[strongSelf doConnectTimeout];
+			
+		#pragma clang diagnostic pop
+		}});
+        
+        // 正常的逻辑都应该这样写
+        __weak GCDAsyncSocket *myweakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            __strong GCDAsyncSocket *myStrongSelf = myweakSelf;
+            if (myStrongSelf == nil) {
+                return;
+            }
+            
+            [myStrongSelf doConnectTimeout];
+        });
+        
+        // 如果不支持arc,需要手动释放
+		#if !OS_OBJECT_USE_OBJC
+		dispatch_source_t theConnectTimer = connectTimer;
+		dispatch_source_set_cancel_handler(connectTimer, ^{
+		#pragma clang diagnostic push
+		#pragma clang diagnostic warning "-Wimplicit-retain-self"
+			
+			LogVerbose(@"dispatch_release(connectTimer)");
+			dispatch_release(theConnectTimer);
+			
+		#pragma clang diagnostic pop
+		});
+		#endif
+		
+        // 开始timer
+		dispatch_time_t tt = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC));
+		dispatch_source_set_timer(connectTimer, tt, DISPATCH_TIME_FOREVER, 0);
+    
+        // 开始监控
+		dispatch_resume(connectTimer);
+	}
+}
+```
+
+简化一下：
+
 ```objective-c
 dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,0, 0, DISPATCH_TARGET_QUEUE_DEFAULT);
 dispatch_source_set_event_handler(source, ^(){
@@ -613,6 +751,7 @@ dispatch_resume(self.source);
 ```
 
 ## GCD深入操作
+
 * 缓冲区：dispatch_data_t基于零碎的内存区域，使用dispatch_data_apply来遍历，还可以用dispatch_data_create_subrange来创建一个不做任何拷贝的子区域
 * I/O调度：使用GCD提供的dispatch_io_read，dispatch_io_write和dispatch_io_close
 * 测试：使用dispatch_benchmark小工具
@@ -927,6 +1066,7 @@ __weak id weakSelf = self;
 
 ## drawRect在后台绘制
 drawRect:方法会影响性能，所以可以放到后台执行。
+
 ```objective-c
 //使用UIGraphicsBeginImageContextWithOptions取代UIGraphicsGetCurrentContext:方法
 UIGraphicsBeginImageContextWithOptions(size, NO, 0);
@@ -935,12 +1075,14 @@ UIImage *i = UIGraphicsGetImageFromCurrentImageContext();
 UIGraphicsEndImageContext();
 return i;
 ```
+
 可以把这个方法运用到table view中，使table view的cell在滚出边界时能在didEndDisplayingCell委托方法中取消。WWDC中有讲解：Session 211 -- Building Concurrent User Interfaces on iOS <https://developer.apple.com/videos/wwdc/2012/>
 
 还有个使用CALayer里drawsAsynchronously属性的方法。不过有时work，有时不一定。
 
 # 网络异步请求
 网络都要使用异步方式，但是不要直接使用dispatch_async，这样没法取消这个网络请求。dataWithContentsOfURL:的超时是30秒，那么这个线程需要干等到超时完。解决办法就是使用NSURLConnection的异步方法，把所有操作转化成operation来执行。NSURLConnection是通过run loop来发送事件的。AFNetworking是建立一个独立的线程设置一个非main run loop。下面是处理URL连接重写自定义operation子类里的start方法
+
 ```objective-c
 - (void)start
 {
